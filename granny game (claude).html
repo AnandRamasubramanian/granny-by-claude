@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Granny — Survival Horror</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow:hidden;background:#000;font-family:'Courier New',monospace;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+canvas{display:block}
+
+#crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none;z-index:100;display:none}
+#crosshair::before,#crosshair::after{content:'';position:absolute;background:rgba(255,255,255,.7)}
+#crosshair::before{top:50%;left:0;right:0;height:2px;transform:translateY(-50%)}
+#crosshair::after{left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%)}
+
+#hud{position:fixed;bottom:20px;left:20px;z-index:100;display:none}
+#stamina-container{width:160px;height:8px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.3);border-radius:5px;overflow:hidden;margin-bottom:5px}
+#stamina-bar{width:100%;height:100%;background:linear-gradient(90deg,#ff6600,#ffcc00);transition:width .1s;border-radius:5px}
+#stamina-label{color:rgba(255,255,255,.5);font-size:9px;text-transform:uppercase;letter-spacing:2px;margin-bottom:2px}
+
+#weapon-hud{position:fixed;bottom:20px;right:20px;z-index:100;display:none;text-align:right}
+#weapon-name{color:#ff6644;font-size:12px;text-transform:uppercase;letter-spacing:2px;margin-bottom:3px}
+#weapon-uses{color:rgba(255,255,255,.5);font-size:9px}
+#weapon-prompt{color:rgba(255,200,100,.5);font-size:9px;margin-top:3px}
+
+#granny-health-container{position:fixed;top:85px;left:50%;transform:translateX(-50%);z-index:100;display:none;text-align:center}
+#granny-health-label{color:rgba(255,100,100,.7);font-size:8px;text-transform:uppercase;letter-spacing:3px;margin-bottom:2px}
+#granny-health-bar-bg{width:140px;height:5px;background:rgba(0,0,0,.6);border:1px solid rgba(255,50,50,.4);border-radius:3px;overflow:hidden}
+#granny-health-bar{width:100%;height:100%;background:linear-gradient(90deg,#ff0000,#ff4444);transition:width .3s;border-radius:3px}
+
+#mode-display{position:fixed;top:55px;left:20px;z-index:100;font-size:9px;text-transform:uppercase;letter-spacing:2px;display:none;padding:3px 8px;border-radius:3px}
+
+#escape-tracker{position:fixed;top:110px;left:20px;z-index:100;display:none;font-size:9px;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:1px;line-height:1.8}
+.escape-item{padding:2px 6px;margin-bottom:2px;border-radius:2px;background:rgba(0,0,0,.4)}
+.escape-item.available{color:#66ff66;border-left:2px solid #66ff66}
+.escape-item.locked{color:#ff6666;border-left:2px solid #ff6666}
+.escape-item.escaped{color:#00ffff;border-left:2px solid #00ffff}
+
+#inventory-hud{position:fixed;top:20px;right:20px;z-index:100;display:none;color:rgba(255,255,255,.7);font-size:10px;text-transform:uppercase;letter-spacing:1px;text-align:right;max-height:40vh;overflow-y:auto}
+#inventory-hud .item{background:rgba(0,0,0,.6);border:1px solid rgba(255,200,0,.4);padding:4px 8px;margin-bottom:2px;border-radius:3px;color:#ffcc00;font-size:9px}
+
+#interact-prompt{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);z-index:100;color:#fff;font-size:12px;background:rgba(0,0,0,.75);padding:7px 18px;border-radius:6px;border:1px solid rgba(255,255,255,.2);display:none;text-align:center;max-width:90vw}
+
+#ai-state{position:fixed;top:20px;left:20px;z-index:100;color:rgba(255,100,100,.7);font-size:9px;text-transform:uppercase;letter-spacing:2px;display:none}
+
+#chase-warning{position:fixed;top:45%;left:50%;transform:translate(-50%,-50%);z-index:150;color:#ff0000;font-size:20px;font-weight:bold;text-transform:uppercase;letter-spacing:5px;text-shadow:0 0 20px rgba(255,0,0,.8);display:none;animation:chaseFlash .3s ease-in-out infinite alternate;pointer-events:none}
+@keyframes chaseFlash{from{opacity:.7}to{opacity:1}}
+
+#stun-indicator,#killed-indicator,#spider-warning{position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);z-index:150;font-size:20px;font-weight:bold;text-transform:uppercase;letter-spacing:5px;display:none;pointer-events:none}
+#stun-indicator{color:#ffaa00;text-shadow:0 0 15px rgba(255,170,0,.6)}
+#killed-indicator{color:#00ff00;text-shadow:0 0 20px rgba(0,255,0,.6)}
+#spider-warning{color:#aa00ff;text-shadow:0 0 20px rgba(170,0,255,.6);font-size:16px}
+
+.overlay-screen{position:fixed;top:0;left:0;width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:200;overflow-y:auto;padding:15px}
+
+#start-screen{background:radial-gradient(ellipse at center,#1a0000 0%,#000 80%)}
+#start-screen h1{font-size:clamp(32px,10vw,68px);color:#cc0000;text-shadow:0 0 30px rgba(200,0,0,.5);margin-bottom:6px;letter-spacing:10px;text-transform:uppercase}
+.subtitle{color:rgba(255,255,255,.4);font-size:clamp(9px,2.5vw,13px);margin-bottom:20px;letter-spacing:3px}
+
+.mode-selection{display:flex;flex-direction:column;gap:6px;margin-bottom:15px;align-items:center;width:100%;max-width:300px}
+.mode-selection h2{color:rgba(255,255,255,.5);font-size:11px;letter-spacing:4px;text-transform:uppercase;margin-bottom:4px}
+.mode-btn{background:none;border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.7);padding:8px 16px;font-family:'Courier New',monospace;font-size:clamp(10px,2.8vw,13px);cursor:pointer;letter-spacing:2px;text-transform:uppercase;transition:all .3s;width:100%;text-align:center;border-radius:4px}
+.mode-btn:hover,.mode-btn:active{border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.05)}
+.mode-btn.practice{border-color:rgba(100,200,100,.4);color:#66cc66}
+.mode-btn.easy{border-color:rgba(100,200,255,.4);color:#66aaff}
+.mode-btn.normal{border-color:rgba(255,200,50,.4);color:#ffcc33}
+.mode-btn.hard{border-color:rgba(255,100,50,.4);color:#ff6633}
+.mode-btn.extreme{border-color:rgba(255,0,0,.5);color:#ff0000}
+.mode-desc{font-size:7px;color:rgba(255,255,255,.3);margin-top:1px;letter-spacing:1px}
+
+.controls-info{margin-top:12px;color:rgba(255,255,255,.2);font-size:clamp(8px,2.2vw,10px);line-height:1.7;text-align:center}
+
+.escape-info{margin-top:8px;color:rgba(255,200,100,.4);font-size:clamp(7px,2vw,9px);line-height:1.6;text-align:center;letter-spacing:1px}
+
+#caught-screen{background:rgba(100,0,0,.95);display:none}
+#caught-screen h1{font-size:clamp(36px,12vw,72px);color:#fff;text-shadow:0 0 40px rgba(255,0,0,.8);letter-spacing:12px;text-transform:uppercase;animation:catchPulse .5s ease-in-out infinite alternate}
+@keyframes catchPulse{from{opacity:.8;transform:scale(1)}to{opacity:1;transform:scale(1.05)}}
+
+#win-screen{background:rgba(0,50,0,.95);display:none}
+#win-screen h1{font-size:clamp(30px,9vw,56px);color:#00ff00;text-shadow:0 0 30px rgba(0,255,0,.5);letter-spacing:10px;text-transform:uppercase}
+#win-escape-method{color:#88ff88;font-size:14px;margin-top:8px;letter-spacing:3px}
+
+.overlay-screen p{color:rgba(255,255,255,.6);font-size:12px;margin-top:12px;letter-spacing:2px}
+.retry-btn{margin-top:18px;background:none;border:1px solid rgba(255,255,255,.3);color:#fff;padding:9px 24px;font-family:'Courier New',monospace;font-size:13px;cursor:pointer;letter-spacing:3px;text-transform:uppercase;border-radius:4px}
+.retry-btn:hover,.retry-btn:active{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.5)}
+
+#noise-indicator{position:fixed;bottom:50px;left:20px;z-index:100;display:none}
+#noise-indicator .wave{width:10px;height:10px;border:2px solid rgba(255,100,100,.7);border-radius:50%;animation:noiseWave .6s ease-out infinite;position:absolute}
+@keyframes noiseWave{from{transform:scale(1);opacity:1}to{transform:scale(3);opacity:0}}
+#crouch-indicator{position:fixed;bottom:42px;left:20px;color:rgba(100,200,255,.5);font-size:9px;text-transform:uppercase;letter-spacing:2px;z-index:100;display:none}
+#hiding-indicator{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:rgba(100,200,100,.4);font-size:12px;text-transform:uppercase;letter-spacing:4px;z-index:100;display:none;pointer-events:none}
+#vignette{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:50;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.4) 100%);display:none}
+#red-flash{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:140;background:rgba(255,0,0,0);transition:background .1s;display:none}
+
+#angelina-dialog{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);z-index:250;display:none;text-align:center;background:rgba(40,0,60,.92);border:2px solid rgba(170,0,255,.5);border-radius:10px;padding:20px 30px;max-width:90vw;pointer-events:auto}
+#angelina-dialog h2{color:#cc66ff;font-size:18px;letter-spacing:3px;margin-bottom:8px}
+#angelina-dialog p{color:rgba(255,255,255,.7);font-size:11px;line-height:1.6;margin-bottom:12px}
+#angelina-dialog button{background:rgba(170,0,255,.2);border:1px solid rgba(170,0,255,.5);color:#cc66ff;padding:8px 20px;font-family:'Courier New',monospace;font-size:12px;cursor:pointer;border-radius:4px;letter-spacing:2px}
+#angelina-dialog button:hover{background:rgba(170,0,255,.4)}
+
+#mobile-controls{position:fixed;bottom:0;left:0;width:100%;height:45%;z-index:300;display:none;pointer-events:none}
+.joystick-zone{position:absolute;bottom:15px;width:120px;height:120px;pointer-events:auto}
+#joystick-move{left:20px}
+#joystick-look{right:20px}
+.joystick-base{width:100%;height:100%;border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.12);position:relative}
+.joystick-thumb{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.25);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+
+.mobile-btn{position:fixed;z-index:310;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);color:rgba(255,255,255,.6);font-family:'Courier New',monospace;font-size:8px;font-weight:bold;display:none;justify-content:center;align-items:center;text-align:center;pointer-events:auto;cursor:pointer;text-transform:uppercase;letter-spacing:1px;line-height:1}
+.mobile-btn:active{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.4)}
+#btn-sprint{bottom:155px;left:25px;border-color:rgba(255,200,0,.4);color:rgba(255,200,0,.6)}
+#btn-crouch{bottom:155px;left:80px;border-color:rgba(100,200,255,.4);color:rgba(100,200,255,.6)}
+#btn-interact{bottom:155px;right:25px;border-color:rgba(100,255,100,.4);color:rgba(100,255,100,.6)}
+#btn-attack{bottom:155px;right:80px;border-color:rgba(255,80,80,.5);color:rgba(255,80,80,.7);width:50px;height:50px}
+</style>
+</head>
+<body>
+
+<div id="start-screen" class="overlay-screen">
+<h1>Granny</h1>
+<p class="subtitle">She hears everything...</p>
+<div class="mode-selection">
+<h2>Select Difficulty</h2>
+<button class="mode-btn practice" data-mode="practice">🟢 Practice<div class="mode-desc">No Granny — Free explore</div></button>
+<button class="mode-btn easy" data-mode="easy">🔵 Easy<div class="mode-desc">Slow and partially deaf</div></button>
+<button class="mode-btn normal" data-mode="normal">🟡 Normal<div class="mode-desc">Moderate speed and hearing</div></button>
+<button class="mode-btn hard" data-mode="hard">🟠 Hard<div class="mode-desc">Fast and smart</div></button>
+<button class="mode-btn extreme" data-mode="extreme">🔴 Extreme<div class="mode-desc">Relentless</div></button>
+</div>
+<div class="escape-info">
+🚪 Front Door — Master Key<br>
+🚗 Car Escape — Car Key + Padlock Code<br>
+🕷️ Sewer Escape — Spider Key from Angelina
+</div>
+<div class="controls-info">
+<b>Desktop:</b> WASD Move | Mouse Look | Shift Sprint | C Crouch | E Interact | F Attack<br>
+<b>Mobile:</b> Dual Sticks | Buttons for actions
+</div>
+</div>
+
+<div id="caught-screen" class="overlay-screen">
+<h1>Caught</h1><p>Granny got you...</p>
+<button class="retry-btn" id="retry-caught">Try Again</button>
+</div>
+
+<div id="win-screen" class="overlay-screen">
+<h1>Escaped!</h1>
+<div id="win-escape-method"></div>
+<p>You made it out alive!</p>
+<button class="retry-btn" id="retry-win">Play Again</button>
+</div>
+
+<div id="angelina-dialog">
+<h2>🕷️ Angelina</h2>
+<p id="angelina-text"></p>
+<button id="angelina-btn">Accept</button>
+</div>
+
+<div id="crosshair"></div>
+<div id="vignette"></div>
+<div id="red-flash"></div>
+<div id="chase-warning">! SHE SEES YOU !</div>
+<div id="stun-indicator">⚡ STUNNED ⚡</div>
+<div id="killed-indicator">☠ GRANNY DOWN ☠</div>
+<div id="spider-warning">🕷️ ANGELINA WATCHES 🕷️</div>
+
+<div id="hud"><div id="stamina-label">Stamina</div><div id="stamina-container"><div id="stamina-bar"></div></div></div>
+<div id="weapon-hud"><div id="weapon-name"></div><div id="weapon-uses"></div><div id="weapon-prompt"></div></div>
+<div id="granny-health-container"><div id="granny-health-label">Granny</div><div id="granny-health-bar-bg"><div id="granny-health-bar"></div></div></div>
+<div id="mode-display"></div>
+<div id="escape-tracker"></div>
+<div id="inventory-hud"></div>
+<div id="interact-prompt"></div>
+<div id="ai-state"></div>
+<div id="noise-indicator"><div class="wave"></div></div>
+<div id="crouch-indicator">Crouching</div>
+<div id="hiding-indicator">— Hidden —</div>
+
+<div id="mobile-controls">
+<div class="joystick-zone" id="joystick-move"><div class="joystick-base"><div class="joystick-thumb" id="move-thumb"></div></div></div>
+<div class="joystick-zone" id="joystick-look"><div class="joystick-base"><div class="joystick-thumb" id="look-thumb"></div></div></div>
+</div>
+<div class="mobile-btn" id="btn-sprint">RUN</div>
+<div class="mobile-btn" id="btn-crouch">DWN</div>
+<div class="mobile-btn" id="btn-interact">USE</div>
+<div class="mobile-btn" id="btn-attack">ATK</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.163.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ===================== MOBILE DETECT ===================== */
+const isMobile = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile/i.test(navigator.userAgent)
+    || ('ontouchstart' in window && window.innerWidth < 1024);
+
+/* ===================== DIFFICULTY ===================== */
+const DIFF = {
+    practice: {
+        label: 'PRACTICE', color: '#66cc66', bg: 'rgba(100,200,100,.15)',
+        granny: false, aiPS: 0, aiCS: 0, aiIS: 0,
+        nW: 0, nS: 0, nO: 0, nC: 0, sR: 0, sA: 0, iW: 0,
+        nIC: 1, cD: 0, gHP: 100, gST: 0
+    },
+    easy: {
+        label: 'EASY', color: '#66aaff', bg: 'rgba(100,200,255,.15)',
+        granny: true, aiPS: 1.5, aiCS: 2.8, aiIS: 2,
+        nW: 5, nS: 12, nO: 16, nC: 1, sR: 8, sA: Math.PI / 4, iW: 3,
+        nIC: 0.5, cD: 1, gHP: 60, gST: 5
+    },
+    normal: {
+        label: 'NORMAL', color: '#ffcc33', bg: 'rgba(255,200,50,.15)',
+        granny: true, aiPS: 2.5, aiCS: 4, aiIS: 3,
+        nW: 8, nS: 18, nO: 25, nC: 2, sR: 12, sA: Math.PI / 3, iW: 4,
+        nIC: 0, cD: 1.2, gHP: 100, gST: 4
+    },
+    hard: {
+        label: 'HARD', color: '#ff6633', bg: 'rgba(255,100,50,.15)',
+        granny: true, aiPS: 3.5, aiCS: 5.5, aiIS: 4,
+        nW: 12, nS: 25, nO: 35, nC: 5, sR: 18, sA: Math.PI / 2.5, iW: 6,
+        nIC: 0, cD: 1.4, gHP: 150, gST: 3
+    },
+    extreme: {
+        label: 'EXTREME', color: '#ff0000', bg: 'rgba(255,0,0,.15)',
+        granny: true, aiPS: 4.5, aiCS: 7.5, aiIS: 5.5,
+        nW: 18, nS: 40, nO: 50, nC: 8, sR: 30, sA: Math.PI / 1.5, iW: 8,
+        nIC: 0, cD: 1.6, gHP: 250, gST: 2
+    }
+};
+
+/* ===================== CONFIG ===================== */
+const CFG = {
+    PH: 1.7, PCH: 0.9, PS: 4, PSS: 7, PCS: 2, PR: 0.4,
+    MS: 0.002, SM: 100, SD: 25, SR: 15, SMS: 10,
+    WH: 3.5, WT: 0.3
+};
+
+/* ===================== WEAPONS ===================== */
+const WEAPS = {
+    bat:    { name: 'Baseball Bat',   icon: '🏏', dmg: 25, uses: 5, stun: 1,   rng: 2.5, color: 0x8B4513, cd: 0.8 },
+    knife:  { name: 'Kitchen Knife',  icon: '🔪', dmg: 40, uses: 3, stun: 0.5, rng: 2.0, color: 0xCCCCCC, cd: 0.6 },
+    hammer: { name: 'Hammer',         icon: '🔨', dmg: 35, uses: 4, stun: 2,   rng: 2.2, color: 0x666666, cd: 1.0 },
+    taser:  { name: 'Taser',          icon: '⚡', dmg: 20, uses: 6, stun: 3,   rng: 2.8, color: 0xFFFF00, cd: 1.2 },
+    pipe:   { name: 'Iron Pipe',      icon: '🔧', dmg: 30, uses: 8, stun: 1.5, rng: 2.8, color: 0x777777, cd: 0.9 }
+};
+
+/* ===================== GAME STATE ===================== */
+const G = {
+    started: false, caught: false, won: false,
+    inventory: [], isLocked: false,
+    mode: 'normal', diff: DIFF.normal, escapeMethod: '',
+
+    player: {
+        position: new THREE.Vector3(0, 1.7, 4),
+        velocity: new THREE.Vector3(),
+        sprint: false, crouch: false,
+        stamina: 100, moving: false, hidden: false,
+        curH: 1.7, weapon: null, weaponMesh: null, atkCD: 0
+    },
+    keys: {},
+
+    ai: {
+        state: 'PATROL',
+        pos: new THREE.Vector3(10, 0, 10),
+        target: new THREE.Vector3(),
+        pIdx: 0, iTimer: 0,
+        lastP: new THREE.Vector3(),
+        dir: new THREE.Vector3(0, 0, 1),
+        mesh: null, chaseStart: false, chaseWT: 0,
+        hp: 100, maxHP: 100,
+        stunned: false, stunT: 0, dead: false
+    },
+
+    masterKey: null, masterKeyGot: false,
+    carKey: null, carKeyGot: false,
+    padlockCode: '', padlockSolved: false,
+    padlockDigits: [0, 0, 0],
+    spiderKey: null, spiderKeyGot: false,
+    redGem: null, redGemGot: false,
+    angelinaMet: false, angelinaQuestDone: false, angelinaQuestAccepted: false,
+
+    frontDoor: null, carMesh: null, carDoorMesh: null,
+    sewerGrate: null, padlockMesh: null, padlockNote: null,
+    angelinaMesh: null,
+    physObjs: [], safeZones: [], collBoxes: [], weaponPickups: [],
+    winZone: null, noiseT: 0, audioCtx: null,
+
+    mobileMove: { x: 0, y: 0 },
+    mobileLook: { x: 0, y: 0 },
+    mobileSprint: false
+};
+
+const PATROL = [
+    new THREE.Vector3(3, 0, 3),     new THREE.Vector3(3, 0, -10),
+    new THREE.Vector3(-10, 0, -10), new THREE.Vector3(-10, 0, 3),
+    new THREE.Vector3(10, 0, -3),   new THREE.Vector3(10, 0, 10),
+    new THREE.Vector3(-3, 0, 10),   new THREE.Vector3(-10, 0, -3),
+    new THREE.Vector3(0, 0, -6),    new THREE.Vector3(6, 0, 0)
+];
+
+/* ===================== AUDIO (Web Audio synth) ===================== */
+function initA() {
+    if (!G.audioCtx) {
+        try {
+            G.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) { console.warn('Audio not available'); }
+    }
+    if (G.audioCtx && G.audioCtx.state === 'suspended') {
+        G.audioCtx.resume().catch(() => {});
+    }
+}
+
+function synth(freqs, type, dur, vol) {
+    if (!G.audioCtx) return;
+    const c = G.audioCtx, n = c.currentTime;
+    vol = vol || 0.2;
+    freqs.forEach(function(f) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, n);
+        o.frequency.exponentialRampToValueAtTime(Math.max(f * 0.5, 20), n + dur);
+        g.gain.setValueAtTime(vol, n);
+        g.gain.exponentialRampToValueAtTime(0.001, n + dur);
+        o.connect(g); g.connect(c.destination);
+        o.start(n); o.stop(n + dur);
+    });
+}
+
+function playChase()  { synth([120, 127, 180, 240, 360], 'sawtooth', 0.8, 0.25); }
+function playHeart()  { synth([60], 'sine', 0.12, 0.15); setTimeout(function() { synth([60], 'sine', 0.12, 0.15); }, 150); }
+function playKnock()  { synth([800], 'triangle', 0.15, 0.25); synth([2200], 'sine', 0.3, 0.1); }
+function playCaught() { synth([80, 85, 160, 170, 320, 640], 'sawtooth', 1.2, 0.35); }
+function playAtk()    { synth([200], 'sawtooth', 0.15, 0.3); synth([100], 'square', 0.1, 0.2); }
+function playStun()   { synth([400, 500, 300], 'sine', 0.2, 0.2); }
+function playDeath()  { synth([600, 400, 200, 100], 'sawtooth', 0.5, 0.25); }
+function playSpider() { synth([150, 200, 180], 'sawtooth', 0.4, 0.15); }
+function playPadlock() { synth([440, 880], 'square', 0.15, 0.1); }
+
+function playPickup() {
+    if (!G.audioCtx) return;
+    const c = G.audioCtx, n = c.currentTime;
+    [523, 659, 784].forEach(function(f, i) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, n + i * 0.1);
+        g.gain.setValueAtTime(0.12, n + i * 0.1);
+        g.gain.exponentialRampToValueAtTime(0.001, n + i * 0.1 + 0.3);
+        o.connect(g); g.connect(c.destination);
+        o.start(n + i * 0.1); o.stop(n + i * 0.1 + 0.3);
+    });
+}
+
+function playUnlock() { synth([300, 600], 'square', 0.2, 0.15); }
+
+function playWin() {
+    if (!G.audioCtx) return;
+    const c = G.audioCtx, n = c.currentTime;
+    [262, 330, 392, 523, 659].forEach(function(f, i) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, n + i * 0.12);
+        g.gain.setValueAtTime(0.15, n + i * 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, n + i * 0.12 + 0.5);
+        o.connect(g); g.connect(c.destination);
+        o.start(n + i * 0.12); o.stop(n + i * 0.12 + 0.5);
+    });
+}
+
+function playWepPickup() {
+    if (!G.audioCtx) return;
+    const c = G.audioCtx, n = c.currentTime;
+    [330, 440, 550].forEach(function(f, i) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(f, n + i * 0.08);
+        g.gain.setValueAtTime(0.15, n + i * 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, n + i * 0.08 + 0.25);
+        o.connect(g); g.connect(c.destination);
+        o.start(n + i * 0.08); o.stop(n + i * 0.08 + 0.25);
+    });
+}
+
+function playCarStart() {
+    if (!G.audioCtx) return;
+    const c = G.audioCtx, n = c.currentTime;
+    for (let i = 0; i < 8; i++) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(40 + i * 5, n + i * 0.05);
+        g.gain.setValueAtTime(0.1, n + i * 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, n + i * 0.05 + 0.2);
+        o.connect(g); g.connect(c.destination);
+        o.start(n + i * 0.05); o.stop(n + i * 0.05 + 0.3);
+    }
+}
+
+/* ===================== THREE.JS SETUP ===================== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a2e);
+scene.fog = new THREE.FogExp2(0x1a1a2e, 0.02);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 3.5;
+document.body.appendChild(renderer.domElement);
+
+/* ===================== LIGHTING ===================== */
+function setupLight() {
+    scene.add(new THREE.AmbientLight(0x8899bb, 2));
+    scene.add(new THREE.HemisphereLight(0xffeedd, 0x445566, 1.5));
+    var lights = [
+        [0, 3.2, 1, 0xffeedd, 8],
+        [-11, 3.2, 1, 0xffddbb, 6],
+        [11, 3.2, 1, 0xddeeff, 6],
+        [0, 3.2, -9, 0xffeedd, 5],
+        [-10, 3.2, -9, 0xffccaa, 4],
+        [10, 3.2, -9, 0xddccff, 4],
+        [0, 3.2, -12, 0xffddcc, 4],
+        [-5, 3.2, -3, 0xffeedd, 3],
+        [5, 3.2, -3, 0xffeedd, 3],
+        [18, 3.2, 1, 0xffeecc, 5],
+        [-2, 2, -17, 0x88aaff, 3],
+        [4, 2, -17, 0x88aaff, 3]
+    ];
+    lights.forEach(function(l) {
+        var pl = new THREE.PointLight(l[3], l[4], 20);
+        pl.position.set(l[0], l[1], l[2]);
+        pl.castShadow = true;
+        pl.shadow.mapSize.set(512, 512);
+        scene.add(pl);
+        var b = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08, 8, 8),
+            new THREE.MeshBasicMaterial({ color: l[3] })
+        );
+        b.position.copy(pl.position);
+        scene.add(b);
+    });
+}
+
+/* ===================== MATERIALS ===================== */
+var M = {
+    fl: new THREE.MeshStandardMaterial({ color: 0x6b5b4f, roughness: 0.85 }),
+    w: new THREE.MeshStandardMaterial({ color: 0x8a7b6b, roughness: 0.8 }),
+    cl: new THREE.MeshStandardMaterial({ color: 0x9a9a9a, roughness: 0.9 }),
+    dr: new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.65 }),
+    fd: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.55, metalness: 0.15 }),
+    fn: new THREE.MeshStandardMaterial({ color: 0x6d4c3d, roughness: 0.75 }),
+    fnd: new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.8 }),
+    ky: new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.2, metalness: 0.9, emissive: 0xffa500, emissiveIntensity: 0.5 }),
+    ph: new THREE.MeshStandardMaterial({ color: 0xaa9988, roughness: 0.65 }),
+    car: new THREE.MeshStandardMaterial({ color: 0x334455, roughness: 0.3, metalness: 0.7 }),
+    sewer: new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.9, metalness: 0.3 }),
+    spider: new THREE.MeshStandardMaterial({ color: 0x440066, roughness: 0.5, emissive: 0x440066, emissiveIntensity: 0.3 }),
+    gem: new THREE.MeshStandardMaterial({ color: 0xff0033, roughness: 0.1, metalness: 0.3, emissive: 0xff0033, emissiveIntensity: 0.6 }),
+    padlock: new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.4, metalness: 0.8 }),
+    garage: new THREE.MeshStandardMaterial({ color: 0x555544, roughness: 0.85 })
+};
+
+/* ===================== BUILDING HELPERS ===================== */
+function cW(x, y, z, w, h, d, mat) {
+    var me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || M.w);
+    me.position.set(x, y, z);
+    me.castShadow = true; me.receiveShadow = true;
+    scene.add(me);
+    G.collBoxes.push(new THREE.Box3().setFromObject(me));
+    return me;
+}
+
+function addF(x, y, z, w, h, d, mat, col) {
+    var me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || M.fn);
+    me.position.set(x, y, z);
+    me.castShadow = true; me.receiveShadow = true;
+    scene.add(me);
+    if (col !== false) G.collBoxes.push(new THREE.Box3().setFromObject(me));
+    return me;
+}
+
+/* ===================== BUILD HOUSE ===================== */
+function buildHouse() {
+    var H = CFG.WH, T = CFG.WT, hH = H / 2;
+
+    // Floor and ceiling
+    var fl = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), M.fl);
+    fl.rotation.x = -Math.PI / 2; fl.position.set(2, 0, -5); fl.receiveShadow = true; scene.add(fl);
+    var ceiling = new THREE.Mesh(new THREE.PlaneGeometry(55, 55), M.cl);
+    ceiling.rotation.x = Math.PI / 2; ceiling.position.set(2, H, -5); ceiling.receiveShadow = true; scene.add(ceiling);
+
+    // ROOM 1: Main Hall
+    cW(-4, hH, 7, 6, H, T); cW(4, hH, 7, 6, H, T); cW(0, H - 0.3, 7, 2, 0.6, T);
+    cW(-4, hH, -5, 4, H, T); cW(4, hH, -5, 4, H, T);
+    cW(7, hH, 3.5, T, H, 3); cW(7, hH, -3.5, T, H, 3);
+    cW(-7, hH, 3.5, T, H, 3); cW(-7, hH, -3.5, T, H, 3);
+    addF(-5, 0.35, 5, 1, 0.7, 1);
+    var rug = new THREE.Mesh(new THREE.BoxGeometry(4, 0.02, 5), new THREE.MeshStandardMaterial({ color: 0x884444, roughness: 0.95 }));
+    rug.position.set(0, 0.01, 1); rug.receiveShadow = true; scene.add(rug);
+
+    // ROOM 2: Kitchen
+    cW(-15, hH, 1, T, H, 14); cW(-11, hH, 7, 8, H, T);
+    cW(-13, hH, -5, 4, H, T); cW(-8, hH, -5, 2, H, T);
+    addF(-12, 0.5, 5, 6, 1, 1); addF(-11, 0.4, 1, 3, 0.8, 2);
+    addF(-11, 0.25, 2.5, 0.6, 0.5, 0.6); addF(-11, 0.25, -0.5, 0.6, 0.5, 0.6);
+    addF(-14, 1.2, 3, 1, 2.4, 1, M.fnd); addF(-14, 1.5, -2, 1, 1.5, 0.5, M.fnd);
+
+    // ROOM 3: Bedroom
+    cW(15, hH, 1, T, H, 14); cW(11, hH, 7, 8, H, T);
+    cW(13, hH, -5, 4, H, T); cW(8, hH, -5, 2, H, T);
+    addF(13, 0.25, 3, 3, 0.5, 4, M.fnd);
+    var matt = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.3, 3.8), new THREE.MeshStandardMaterial({ color: 0x886655, roughness: 0.9 }));
+    matt.position.set(13, 0.65, 3); matt.castShadow = true; scene.add(matt);
+    addF(9, 1.4, 6, 2, 2.8, 1.5, M.fnd); addF(11, 0.3, 1.5, 0.8, 0.6, 0.6);
+    addF(14, 0.5, -3, 2, 1, 1); addF(8.5, 1.2, 0, 0.6, 2.4, 1.5, M.fnd);
+
+    // HALLWAY
+    // North wall with opening to sewer room
+    cW(-6, hH, -13, 2, H, T); cW(6, hH, -13, 2, H, T);
+    cW(0, H - 0.3, -13, 8, 0.6, T); // top bar over opening
+
+    // Sewer room walls
+    cW(0, hH, -20, 16, H, T);
+    cW(-7, hH, -16.5, T, H, 7);
+    cW(7, hH, -16.5, T, H, 7);
+
+    cW(15, hH, -9, T, H, 8); cW(-15, hH, -9, T, H, 8);
+    cW(-5, hH, -9, 4, H, T); cW(5, hH, -9, 4, H, T);
+    addF(0, 0.35, -11, 2, 0.7, 1);
+    addF(12, 1.25, -12.5, 3, 2.5, 0.6, M.fnd);
+    addF(-12, 0.3, -11, 3, 0.6, 1);
+    addF(8, 0.4, -11, 0.8, 0.8, 0.8, M.fnd);
+    addF(9, 0.4, -11.5, 0.7, 0.7, 0.7, M.fnd);
+    var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.2, 10), M.fnd);
+    barrel.position.set(-6, 0.6, -11); barrel.castShadow = true; scene.add(barrel);
+    G.collBoxes.push(new THREE.Box3().setFromObject(barrel));
+
+    // GARAGE east of bedroom
+    cW(22, hH, 1, T, H, 20); cW(15, hH, 10, 14, H, T); cW(15, hH, -8, 14, H, T);
+    addF(18, 0.01, 1, 6, 0.02, 12, M.garage, false);
+
+    // FRONT DOOR
+    var fd = new THREE.Mesh(new THREE.BoxGeometry(2, H - 0.6, T), M.fd);
+    fd.position.set(0, (H - 0.6) / 2, 7); fd.castShadow = true; scene.add(fd);
+    G.frontDoor = fd;
+    G.collBoxes.push(new THREE.Box3().setFromObject(fd));
+    fd.userData = { type: 'frontDoor', isOpen: false, ci: G.collBoxes.length - 1 };
+    var handle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshStandardMaterial({ color: 0xcc9944, metalness: 0.9, roughness: 0.2 }));
+    handle.position.set(0.7, 1.2, 0.2); fd.add(handle);
+    var lockI = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.1), new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.8 }));
+    lockI.position.set(0.7, 1.0, 0.2); fd.add(lockI);
+    fd.userData.lockI = lockI;
+
+    // CAR
+    var carBody = new THREE.Group();
+    var carBase = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 5), M.car); carBase.position.y = 0.6; carBody.add(carBase);
+    var carTop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.8, 3), M.car); carTop.position.set(0, 1.4, -0.3); carBody.add(carTop);
+    [[-1.2, 0.3, -1.8], [1.2, 0.3, -1.8], [-1.2, 0.3, 1.8], [1.2, 0.3, 1.8]].forEach(function(p) {
+        var wh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.9 }));
+        wh.rotation.z = Math.PI / 2; wh.position.set(p[0], p[1], p[2]); carBody.add(wh);
+    });
+    [[-1, 1, 2.4], [1, 1, 2.4]].forEach(function(p) {
+        var hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffcc, emissive: 0xffffcc, emissiveIntensity: 0.3 }));
+        hl.position.set(p[0], p[1], p[2]); carBody.add(hl);
+    });
+    carBody.position.set(18, 0.2, 2); scene.add(carBody); G.carMesh = carBody;
+    G.collBoxes.push(new THREE.Box3().setFromObject(carBody));
+
+    var carDoor = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 1.2), new THREE.MeshStandardMaterial({ color: 0x445566, roughness: 0.3, metalness: 0.6 }));
+    carDoor.position.set(16.4, 0.8, 1.5); carDoor.castShadow = true; scene.add(carDoor); G.carDoorMesh = carDoor;
+
+    // PADLOCK
+    var padlock = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.15), M.padlock);
+    padlock.position.set(18, 1.5, -7.8); scene.add(padlock); G.padlockMesh = padlock;
+    var shackle = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.03, 8, 12, Math.PI), M.padlock);
+    shackle.position.set(0, 0.2, 0); padlock.add(shackle);
+
+    // SEWER GRATE
+    var grate = new THREE.Group();
+    var grateBase = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.1, 16), M.sewer);
+    grate.add(grateBase);
+    for (var i = -3; i <= 3; i++) {
+        var bar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 1.5), M.sewer);
+        bar.position.set(i * 0.2, 0.06, 0); grate.add(bar);
+    }
+    grate.position.set(0, 0.05, -17); scene.add(grate); G.sewerGrate = grate;
+    G.collBoxes.push(new THREE.Box3(new THREE.Vector3(-0.8, 0, -17.8), new THREE.Vector3(0.8, 0.2, -16.2)));
+    grate.userData = { type: 'sewerGrate', isOpen: false, ci: G.collBoxes.length - 1 };
+
+    // Sewer water
+    var water = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshStandardMaterial({ color: 0x224433, roughness: 0.3, metalness: 0.2, transparent: true, opacity: 0.7 }));
+    water.rotation.x = -Math.PI / 2; water.position.set(0, -0.1, -17); scene.add(water);
+}
+
+/* ===================== ANGELINA ===================== */
+function createAngelina() {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.SphereGeometry(0.4, 12, 12), M.spider); body.position.y = 0.8; g.add(body);
+    var abd = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 12), M.spider); abd.position.set(0, 0.7, -0.5); g.add(abd);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), new THREE.MeshStandardMaterial({ color: 0x550088, roughness: 0.5 }));
+    head.position.set(0, 0.95, 0.35); g.add(head);
+    var eyeM = new THREE.MeshStandardMaterial({ color: 0xff00ff, emissive: 0xff00ff, emissiveIntensity: 2 });
+    [[-0.08, 1, 0.5], [0.08, 1, 0.5], [-0.15, 0.95, 0.45], [0.15, 0.95, 0.45],
+     [-0.06, 1.05, 0.48], [0.06, 1.05, 0.48], [-0.12, 1.02, 0.42], [0.12, 1.02, 0.42]].forEach(function(p) {
+        var e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeM); e.position.set(p[0], p[1], p[2]); g.add(e);
+    });
+    for (var side = -1; side <= 1; side += 2) {
+        for (var li = 0; li < 4; li++) {
+            var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.015, 0.7, 6), M.spider);
+            leg.position.set(side * 0.4, 0.5, -0.2 + li * 0.25);
+            leg.rotation.z = side * (0.8 + li * 0.15);
+            leg.rotation.x = Math.random() * 0.3;
+            g.add(leg);
+        }
+    }
+    var gl = new THREE.PointLight(0x8800ff, 2, 6); gl.position.y = 1; g.add(gl);
+    g.position.set(3, 0, -17); scene.add(g); G.angelinaMesh = g;
+}
+
+/* ===================== SPAWN ITEMS ===================== */
+function spawnKeyItem(positions, dataType, color, emissive) {
+    var pos = positions[Math.floor(Math.random() * positions.length)];
+    var g = new THREE.Group();
+    var mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.2, metalness: 0.9, emissive: emissive, emissiveIntensity: 0.5 });
+    var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), mat);
+    shaft.rotation.z = Math.PI / 2; g.add(shaft);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.025, 8, 16), mat);
+    ring.position.x = -0.25; g.add(ring);
+    for (var i = 0; i < 3; i++) {
+        var t = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.03), mat);
+        t.position.set(0.05 + i * 0.08, -0.06, 0); g.add(t);
+    }
+    var kl = new THREE.PointLight(color, 1.5, 4); kl.position.y = 0.3; g.add(kl);
+    g.position.copy(pos);
+    g.userData = { type: dataType, bobBase: pos.y, bobPhase: Math.random() * Math.PI * 2 };
+    scene.add(g);
+    G[dataType] = g;
+}
+
+function spawnGem(positions) {
+    var pos = positions[Math.floor(Math.random() * positions.length)];
+    var g = new THREE.Group();
+    var gemMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), M.gem); g.add(gemMesh);
+    var gl = new THREE.PointLight(0xff0033, 1, 3); gl.position.y = 0.2; g.add(gl);
+    g.position.copy(pos);
+    g.userData = { type: 'redGem', bobBase: pos.y, bobPhase: Math.random() * Math.PI * 2 };
+    scene.add(g); G.redGem = g;
+}
+
+function spawnPadlockNote() {
+    var notePositions = [
+        new THREE.Vector3(-8, 0.5, -8),
+        new THREE.Vector3(3, 0.3, -7),
+        new THREE.Vector3(-3, 0.35, 3)
+    ];
+    var pos = notePositions[Math.floor(Math.random() * notePositions.length)];
+    var note = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.3), new THREE.MeshStandardMaterial({ color: 0xeeddaa, roughness: 0.9 }));
+    note.position.copy(pos);
+    note.userData = { type: 'padlockNote', bobBase: pos.y, bobPhase: 0 };
+    scene.add(note);
+    var nl = new THREE.PointLight(0xffeeaa, 0.5, 2); nl.position.y = 0.2; note.add(nl);
+    G.padlockNote = note;
+}
+
+function spawnEscapeItems() {
+    // Clean old items
+    if (G.masterKey) { scene.remove(G.masterKey); G.masterKey = null; }
+    if (G.carKey) { scene.remove(G.carKey); G.carKey = null; }
+    if (G.redGem) { scene.remove(G.redGem); G.redGem = null; }
+    if (G.padlockNote) { scene.remove(G.padlockNote); G.padlockNote = null; }
+
+    var mkP = [new THREE.Vector3(-11, 1, 1), new THREE.Vector3(13, 1, 3), new THREE.Vector3(0, 0.85, -11), new THREE.Vector3(-12, 1.1, 5), new THREE.Vector3(11, 0.6, 1.5)];
+    spawnKeyItem(mkP, 'masterKey', 0xffd700, 0xffa500);
+
+    var ckP = [new THREE.Vector3(-14, 0.5, -2), new THREE.Vector3(8.5, 0.5, 0), new THREE.Vector3(-5, 0.35, 5), new THREE.Vector3(14, 1.1, -3), new THREE.Vector3(-11, 0.85, 1)];
+    spawnKeyItem(ckP, 'carKey', 0x44aaff, 0x2288ff);
+
+    var rgP = [new THREE.Vector3(13, 1.1, 3), new THREE.Vector3(11, 0.65, 1.5), new THREE.Vector3(14, 1.1, -3)];
+    spawnGem(rgP);
+
+    G.padlockCode = String(Math.floor(Math.random() * 900) + 100);
+    spawnPadlockNote();
+}
+
+/* ===================== SAFE ZONES ===================== */
+function createSafeZones() {
+    G.safeZones = [];
+    var zones = [
+        { mn: [11.5, 0, 1], mx: [14.5, 0.5, 5], l: 'Under Bed', c: true },
+        { mn: [8, 0, 5.2], mx: [10, 3, 6.8], l: 'Behind Wardrobe', c: false },
+        { mn: [-12.5, 0, 0], mx: [-9.5, 0.75, 2], l: 'Under Kitchen Table', c: true },
+        { mn: [-15, 0, 2.5], mx: [-13.5, 2.4, 4], l: 'Behind Fridge', c: false },
+        { mn: [-7, 0, -13], mx: [-5, 3, -12], l: 'Dark Hall West', c: false },
+        { mn: [5, 0, -13], mx: [7, 3, -12], l: 'Dark Hall East', c: false },
+        { mn: [-13.5, 0, -12], mx: [-10.5, 0.6, -10.5], l: 'Behind Bench', c: true },
+        { mn: [-1, 0, -11.5], mx: [1, 0.7, -10.5], l: 'Under Hall Table', c: true },
+        { mn: [7.5, 0, -12], mx: [9.5, 0.8, -10.8], l: 'Behind Crates', c: true },
+        { mn: [-7, 0, -12], mx: [-5, 1.2, -10.5], l: 'Behind Barrel', c: false },
+        { mn: [-5.5, 0, 4.5], mx: [-4.5, 0.7, 5.5], l: 'Under Side Table', c: true },
+        { mn: [13, 0, -4], mx: [15, 1, -2.5], l: 'Behind Desk', c: true },
+        { mn: [-15, 0, -3], mx: [-13.5, 1.5, -1.5], l: 'Kitchen Corner', c: true },
+        { mn: [8, 0, -0.8], mx: [9, 2.4, 0.8], l: 'Behind Bookshelf', c: false },
+        { mn: [7, 0, -5.5], mx: [8.5, 3, -4.5], l: 'Behind Door Frame', c: false },
+        { mn: [16, 0, 3], mx: [20, 0.8, 5], l: 'Behind Car', c: true },
+        { mn: [20, 0, -2], mx: [22, 3, 4], l: 'Garage Corner', c: false },
+        { mn: [-6, 0, -20], mx: [-4, 2, -18], l: 'Sewer Pipe', c: false },
+        { mn: [4, 0, -20], mx: [6, 2, -18], l: 'Sewer Alcove', c: false }
+    ];
+    zones.forEach(function(z) {
+        G.safeZones.push({
+            box: new THREE.Box3(new THREE.Vector3(z.mn[0], z.mn[1], z.mn[2]), new THREE.Vector3(z.mx[0], z.mx[1], z.mx[2])),
+            label: z.l, requiresCrouch: z.c
+        });
+    });
+}
+
+/* ===================== WEAPONS ===================== */
+function spawnWeapons() {
+    G.weaponPickups = [];
+    var spawns = [
+        { t: 'bat', p: new THREE.Vector3(-5, 0.8, 5) },
+        { t: 'knife', p: new THREE.Vector3(-12, 1.15, 5) },
+        { t: 'hammer', p: new THREE.Vector3(11, 0.65, 1.5) },
+        { t: 'taser', p: new THREE.Vector3(0, 0.85, -11) },
+        { t: 'pipe', p: new THREE.Vector3(-12, 0.5, -11) },
+        { t: 'bat', p: new THREE.Vector3(14, 1.1, -3) },
+        { t: 'knife', p: new THREE.Vector3(18, 0.5, 4) },
+        { t: 'pipe', p: new THREE.Vector3(3, 0.3, -16) }
+    ];
+    spawns.forEach(function(s) {
+        var wD = WEAPS[s.t], g = new THREE.Group(), mesh;
+        if (s.t === 'bat') {
+            mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 0.7, 8), new THREE.MeshStandardMaterial({ color: wD.color, roughness: 0.5 }));
+            mesh.rotation.z = Math.PI / 4;
+        } else if (s.t === 'knife') {
+            mesh = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.12), new THREE.MeshStandardMaterial({ color: wD.color, roughness: 0.2, metalness: 0.9 }));
+            mesh.rotation.z = Math.PI / 4;
+            var kh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x4a2a10 }));
+            kh.position.y = -0.3; mesh.add(kh);
+        } else if (s.t === 'hammer') {
+            mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.5, 6), new THREE.MeshStandardMaterial({ color: 0x8B4513 }));
+            var hd = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.08), new THREE.MeshStandardMaterial({ color: wD.color, metalness: 0.8 }));
+            hd.position.y = 0.28; mesh.add(hd); mesh.rotation.z = Math.PI / 4;
+        } else if (s.t === 'taser') {
+            mesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.35, 0.15), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+            var tp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.04), new THREE.MeshStandardMaterial({ color: wD.color, emissive: wD.color, emissiveIntensity: 1 }));
+            tp.position.y = 0.2; mesh.add(tp);
+        } else {
+            mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.8, 8), new THREE.MeshStandardMaterial({ color: wD.color, metalness: 0.8, roughness: 0.3 }));
+            mesh.rotation.z = Math.PI / 4;
+        }
+        g.add(mesh);
+        var gl = new THREE.PointLight(0xffffff, 0.4, 3); gl.position.y = 0.2; g.add(gl);
+        g.position.copy(s.p);
+        g.userData = { type: 'weapon', wt: s.t, bobBase: s.p.y, bobPhase: Math.random() * Math.PI * 2 };
+        scene.add(g); G.weaponPickups.push(g);
+    });
+}
+
+/* ===================== PHYSICS OBJECTS ===================== */
+function spawnPhys() {
+    G.physObjs = [];
+    var positions = [
+        [2, 0.25, 2], [-3, 0.25, 3], [5, 0.25, -2], [-9, 0.25, -1],
+        [11, 0.25, -1], [-2, 0.25, -8], [6, 0.25, -8], [-8, 0.25, -8],
+        [0, 0.25, -3], [12, 0.25, 0], [-4, 0.25, -1], [3, 0.25, -7],
+        [18, 0.3, -2], [2, 0.25, -16]
+    ];
+    positions.forEach(function(p) {
+        var s = 0.3 + Math.random() * 0.3;
+        var mat = M.ph.clone();
+        mat.color.setHSL(0.06 + Math.random() * 0.06, 0.35, 0.35 + Math.random() * 0.15);
+        var me = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), mat);
+        me.position.set(p[0], p[1], p[2]); me.castShadow = true; me.receiveShadow = true;
+        me.userData = { type: 'physObj', origPos: new THREE.Vector3(p[0], p[1], p[2]), knocked: false, vel: new THREE.Vector3() };
+        scene.add(me); G.physObjs.push(me);
+    });
+}
+
+/* ===================== GRANNY AI ===================== */
+function createGranny() {
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 1.6, 12), new THREE.MeshStandardMaterial({ color: 0x8b0000, roughness: 0.6 }));
+    body.position.y = 0.8; body.castShadow = true; g.add(body);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), new THREE.MeshStandardMaterial({ color: 0xddbbaa, roughness: 0.8 }));
+    head.position.y = 1.85; head.castShadow = true; g.add(head);
+    var eyeM = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 3 });
+    [[-0.09, 1.9, 0.2], [0.09, 1.9, 0.2]].forEach(function(p) {
+        var e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeM);
+        e.position.set(p[0], p[1], p[2]); g.add(e);
+    });
+    [-1, 1].forEach(function(s) {
+        var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0x8b0000, roughness: 0.7 }));
+        arm.position.set(s * 0.45, 0.7, 0); arm.rotation.z = s * 0.2; g.add(arm);
+    });
+    var aura = new THREE.PointLight(0xff2200, 1.5, 8); aura.position.y = 1; g.add(aura);
+    g.position.copy(G.ai.pos); scene.add(g); G.ai.mesh = g;
+    G.ai.target.copy(PATROL[0]);
+}
+
+function updateAI(dt) {
+    var d = G.diff;
+    if (!d.granny || G.ai.dead) return;
+    var ai = G.ai, pp = G.player.position, ap = ai.mesh.position;
+
+    // Stunned state
+    if (ai.stunned) {
+        ai.stunT -= dt;
+        ai.mesh.children.forEach(function(c) {
+            if (c.material && c.material.emissive) {
+                c.material.emissive.setHex(Math.random() > 0.5 ? 0xffff00 : 0x000000);
+            }
+        });
+        if (ai.stunT <= 0) {
+            ai.stunned = false;
+            ai.mesh.children.forEach(function(c) {
+                if (c.material && c.material.emissive) c.material.emissive.setHex(0);
+            });
+            ai.state = 'INSPECT';
+            ai.target.copy(ai.lastP);
+            ai.iTimer = d.iW;
+        }
+        return;
+    }
+
+    var pf = new THREE.Vector3(pp.x, 0, pp.z);
+    var af = new THREE.Vector3(ap.x, 0, ap.z);
+    var dist = af.distanceTo(pf);
+
+    // Catch check
+    if (dist < d.cD && !G.player.hidden) { triggerCaught(); return; }
+
+    // Sight check
+    var see = false;
+    if (!G.player.hidden && dist < d.sR) {
+        var tp = new THREE.Vector3(pp.x - ap.x, 0, pp.z - ap.z).normalize();
+        var fd = ai.dir.clone().normalize();
+        if (fd.length() > 0.01 && fd.angleTo(tp) < d.sA) see = true;
+    }
+
+    // State machine
+    switch (ai.state) {
+        case 'PATROL':
+            if (see) { ai.state = 'CHASE'; ai.lastP.set(pp.x, 0, pp.z); ai.chaseStart = false; }
+            break;
+        case 'CHASE':
+            if (G.player.hidden) {
+                ai.state = 'INSPECT'; ai.target.copy(ai.lastP); ai.iTimer = d.iW; ai.chaseStart = false;
+            } else if (!see && dist > d.sR * 1.5) {
+                ai.state = 'INSPECT'; ai.target.copy(ai.lastP); ai.iTimer = d.iW; ai.chaseStart = false;
+            } else {
+                ai.lastP.set(pp.x, 0, pp.z); ai.target.copy(ai.lastP);
+            }
+            break;
+        case 'INSPECT':
+            if (af.distanceTo(ai.target) < 1.5) {
+                ai.iTimer -= dt;
+                if (ai.iTimer <= 0) {
+                    ai.state = 'PATROL';
+                    ai.pIdx = findPP(ap);
+                    ai.target.copy(PATROL[ai.pIdx]);
+                }
+            }
+            if (see) { ai.state = 'CHASE'; ai.lastP.set(pp.x, 0, pp.z); ai.chaseStart = false; }
+            break;
+    }
+
+    // Chase sound trigger
+    if (ai.state === 'CHASE' && !ai.chaseStart) {
+        ai.chaseStart = true; playChase(); showFlash(); showChaseW();
+    }
+    if (ai.state === 'CHASE') {
+        ai.chaseWT += dt;
+        if (ai.chaseWT > 0.8) { ai.chaseWT = 0; playHeart(); }
+    }
+
+    // Movement
+    var spd, tgt;
+    switch (ai.state) {
+        case 'PATROL':
+            spd = d.aiPS; tgt = PATROL[ai.pIdx]; ai.target.copy(tgt);
+            if (af.distanceTo(tgt) < 1) ai.pIdx = (ai.pIdx + 1) % PATROL.length;
+            break;
+        case 'CHASE': spd = d.aiCS; tgt = ai.target; break;
+        case 'INSPECT': spd = d.aiIS; tgt = ai.target; break;
+    }
+
+    var dir = new THREE.Vector3(tgt.x - ap.x, 0, tgt.z - ap.z);
+    if (dir.length() > 0.3) {
+        dir.normalize(); ai.dir.copy(dir);
+        ap.x += dir.x * spd * dt; ap.z += dir.z * spd * dt;
+        ai.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+    ai.pos.copy(ap);
+    updateGHP();
+
+    // Debug
+    var el = document.getElementById('ai-state');
+    if (el) {
+        var colors = { PATROL: '#66ff66', CHASE: '#ff3333', INSPECT: '#ffaa33' };
+        el.style.color = colors[ai.state] || '#fff';
+        el.textContent = 'AI: ' + ai.state + ' | D:' + dist.toFixed(1) + ' | HP:' + ai.hp;
+    }
+}
+
+function findPP(p) {
+    var m = Infinity, idx = 0;
+    PATROL.forEach(function(pt, i) { var dd = p.distanceTo(pt); if (dd < m) { m = dd; idx = i; } });
+    return idx;
+}
+
+function makeNoise(pos, type) {
+    var d = G.diff;
+    if (!d.granny || G.ai.dead || G.ai.stunned) return;
+    if (Math.random() < d.nIC) return;
+    var r;
+    switch (type) {
+        case 'walk': r = d.nW; break;
+        case 'sprint': r = d.nS; break;
+        case 'crouch': r = d.nC; break;
+        case 'object': r = d.nO; break;
+        default: r = d.nW;
+    }
+    if (r <= 0) return;
+    var dist = G.ai.mesh.position.distanceTo(new THREE.Vector3(pos.x, 0, pos.z));
+    if (dist < r) {
+        if (G.ai.state === 'PATROL' || G.ai.state === 'INSPECT') {
+            G.ai.state = 'INSPECT';
+            G.ai.target.set(pos.x, 0, pos.z);
+            G.ai.lastP.set(pos.x, 0, pos.z);
+            G.ai.iTimer = d.iW;
+        }
+        showNoise();
+    }
+}
+
+function updateGHP() {
+    var c = document.getElementById('granny-health-container');
+    var b = document.getElementById('granny-health-bar');
+    if (!c || !b) return;
+    if (!G.diff.granny || G.ai.dead) { c.style.display = 'none'; return; }
+    if (G.ai.hp < G.ai.maxHP) {
+        c.style.display = 'block';
+        b.style.width = (G.ai.hp / G.ai.maxHP * 100) + '%';
+    } else {
+        c.style.display = 'none';
+    }
+}
+
+/* ===================== PLAYER ===================== */
+var euler = new THREE.Euler(0, 0, 0, 'YXZ');
+var pDir = new THREE.Vector3(), pRt = new THREE.Vector3();
+
+function updatePlayer(dt) {
+    var P = G.player, K = G.keys;
+    if (G.caught || G.won) return;
+
+    var tH = P.crouch ? CFG.PCH : CFG.PH;
+    P.curH += (tH - P.curH) * 10 * dt;
+
+    // Mobile look
+    if (isMobile) {
+        euler.y -= G.mobileLook.x * 3 * dt;
+        euler.x -= G.mobileLook.y * 3 * dt;
+        euler.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, euler.x));
+        camera.quaternion.setFromEuler(euler);
+    }
+
+    // Sprint
+    var canSp = P.stamina > CFG.SMS && !P.crouch;
+    P.sprint = (K['ShiftLeft'] || G.mobileSprint) && canSp && P.moving;
+    if (P.sprint) { P.stamina -= CFG.SD * dt; if (P.stamina < 0) P.stamina = 0; }
+    else { P.stamina += CFG.SR * dt; if (P.stamina > CFG.SM) P.stamina = CFG.SM; }
+    document.getElementById('stamina-bar').style.width = (P.stamina / CFG.SM * 100) + '%';
+
+    // Speed
+    var spd = CFG.PS;
+    if (P.sprint) spd = CFG.PSS;
+    if (P.crouch) spd = CFG.PCS;
+
+    // Direction
+    pDir.set(0, 0, -1).applyEuler(new THREE.Euler(0, euler.y, 0));
+    pRt.set(1, 0, 0).applyEuler(new THREE.Euler(0, euler.y, 0));
+
+    var mv = new THREE.Vector3();
+    if (K['KeyW']) mv.add(pDir); if (K['KeyS']) mv.sub(pDir);
+    if (K['KeyA']) mv.sub(pRt); if (K['KeyD']) mv.add(pRt);
+
+    // Mobile joystick
+    if (isMobile && (Math.abs(G.mobileMove.x) > 0.1 || Math.abs(G.mobileMove.y) > 0.1)) {
+        mv.add(pDir.clone().multiplyScalar(-G.mobileMove.y));
+        mv.add(pRt.clone().multiplyScalar(G.mobileMove.x));
+    }
+
+    P.moving = mv.length() > 0;
+    if (P.moving) {
+        mv.normalize().multiplyScalar(spd * dt);
+        var np = P.position.clone();
+        np.x = P.position.x + mv.x; if (!checkColl(np)) P.position.x = np.x;
+        np.x = P.position.x;
+        np.z = P.position.z + mv.z; if (!checkColl(np)) P.position.z = np.z;
+    }
+
+    camera.position.set(P.position.x, P.curH, P.position.z);
+
+    // Noise
+    if (P.moving && !P.hidden) {
+        G.noiseT += dt;
+        var ni = P.crouch ? 1.5 : (P.sprint ? 0.3 : 0.7);
+        if (G.noiseT >= ni) {
+            G.noiseT = 0;
+            makeNoise(P.position, P.crouch ? 'crouch' : (P.sprint ? 'sprint' : 'walk'));
+        }
+    }
+
+    // Safe zones
+    var pb = new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(P.position.x, P.curH * 0.5, P.position.z),
+        new THREE.Vector3(CFG.PR * 2, P.curH, CFG.PR * 2)
+    );
+    var hiding = false, hL = '';
+    for (var i = 0; i < G.safeZones.length; i++) {
+        var z = G.safeZones[i];
+        if (pb.intersectsBox(z.box)) {
+            if (z.requiresCrouch && !P.crouch) continue;
+            hiding = true; hL = z.label; break;
+        }
+    }
+    P.hidden = hiding;
+    document.getElementById('hiding-indicator').style.display = hiding ? 'block' : 'none';
+    document.getElementById('hiding-indicator').textContent = hiding ? '— Hidden (' + hL + ') —' : '';
+    document.getElementById('crouch-indicator').style.display = P.crouch ? 'block' : 'none';
+
+    // Physics collision
+    G.physObjs.forEach(function(obj) {
+        if (obj.userData.knocked) return;
+        var dd = new THREE.Vector2(P.position.x - obj.position.x, P.position.z - obj.position.z).length();
+        if (dd < CFG.PR + 0.3) {
+            obj.userData.knocked = true;
+            var pd = new THREE.Vector3(obj.position.x - P.position.x, 0, obj.position.z - P.position.z).normalize();
+            obj.userData.vel.copy(pd.multiplyScalar(5));
+            makeNoise(obj.position, 'object'); playKnock();
+        }
+    });
+
+    // Attack cooldown
+    if (P.atkCD > 0) P.atkCD -= dt;
+
+    // Weapon bob
+    if (P.weaponMesh) {
+        P.weaponMesh.position.set(0.4, -0.3, -0.6);
+        if (P.moving) P.weaponMesh.position.y += -0.3 + Math.sin(Date.now() * 0.008) * 0.03;
+    }
+
+    checkInteract();
+    updateWeapHUD();
+    updateEscapeTracker();
+}
+
+function checkColl(pos) {
+    var pb = new THREE.Box3().setFromCenterAndSize(
+        new THREE.Vector3(pos.x, 1, pos.z),
+        new THREE.Vector3(CFG.PR * 2, 1.5, CFG.PR * 2)
+    );
+    for (var i = 0; i < G.collBoxes.length; i++) {
+        if (pb.intersectsBox(G.collBoxes[i])) return true;
+    }
+    return false;
+}
+
+function updatePhys(dt) {
+    G.physObjs.forEach(function(obj) {
+        if (!obj.userData.knocked) return;
+        var v = obj.userData.vel;
+        obj.position.x += v.x * dt; obj.position.z += v.z * dt;
+        v.multiplyScalar(0.94);
+        obj.rotation.x += v.length() * dt * 2;
+        obj.rotation.z += v.length() * dt * 1.5;
+        if (v.length() < 0.1) v.set(0, 0, 0);
+    });
+}
+
+/* ===================== ATTACK ===================== */
+function attack() {
+    var P = G.player;
+    if (!P.weapon || P.atkCD > 0 || G.ai.dead || !G.diff.granny) return;
+    P.atkCD = P.weapon.cd; playAtk();
+
+    if (P.weaponMesh) {
+        var ox = P.weaponMesh.rotation.x;
+        P.weaponMesh.rotation.x = -1;
+        setTimeout(function() { if (P.weaponMesh) P.weaponMesh.rotation.x = ox; }, 200);
+    }
+
+    var dist = new THREE.Vector2(P.position.x - G.ai.mesh.position.x, P.position.z - G.ai.mesh.position.z).length();
+    if (dist < P.weapon.rng && !G.ai.stunned) {
+        G.ai.hp -= P.weapon.dmg;
+        P.weapon.uses--;
+        G.ai.stunned = true;
+        G.ai.stunT = G.diff.gST * P.weapon.stun;
+        G.ai.state = 'PATROL';
+        G.ai.chaseStart = false;
+        playStun(); showStun();
+
+        var kb = new THREE.Vector3(G.ai.mesh.position.x - P.position.x, 0, G.ai.mesh.position.z - P.position.z).normalize().multiplyScalar(3);
+        G.ai.mesh.position.x += kb.x; G.ai.mesh.position.z += kb.z;
+        makeNoise(P.position, 'object');
+
+        if (G.ai.hp <= 0) {
+            G.ai.dead = true; G.ai.mesh.visible = false;
+            playDeath(); showKilled();
+            document.getElementById('ai-state').textContent = 'AI: ELIMINATED';
+            document.getElementById('ai-state').style.color = '#00ff00';
+            document.getElementById('granny-health-container').style.display = 'none';
+        }
+
+        if (P.weapon.uses <= 0) {
+            if (P.weaponMesh) { camera.remove(P.weaponMesh); P.weaponMesh = null; }
+            P.weapon = null;
+            var idx = G.inventory.findIndex(function(it) { return !it.startsWith('🔑') && !it.startsWith('💎') && !it.startsWith('🕷') && !it.startsWith('✅'); });
+            if (idx > -1) G.inventory.splice(idx, 1);
+            updateInvHUD();
+        }
+    }
+    updateWeapHUD();
+}
+
+function equipWeap(wt) {
+    var wD = JSON.parse(JSON.stringify(WEAPS[wt]));
+    G.player.weapon = wD;
+    if (G.player.weaponMesh) { camera.remove(G.player.weaponMesh); G.player.weaponMesh = null; }
+
+    var g = new THREE.Group(), mesh;
+    if (wt === 'bat') {
+        mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.6, 8), new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.5 }));
+    } else if (wt === 'knife') {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.4, 0.08), new THREE.MeshStandardMaterial({ color: 0xCCCCCC, roughness: 0.2, metalness: 0.9 }));
+        var kh = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.15, 0.06), new THREE.MeshStandardMaterial({ color: 0x4a2a10 }));
+        kh.position.y = -0.22; mesh.add(kh);
+    } else if (wt === 'hammer') {
+        mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.45, 6), new THREE.MeshStandardMaterial({ color: 0x8B4513 }));
+        var hh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.06), new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.8 }));
+        hh.position.y = 0.25; mesh.add(hh);
+    } else if (wt === 'taser') {
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.12), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+        var tt = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.03), new THREE.MeshStandardMaterial({ color: 0xFFFF00, emissive: 0xFFFF00, emissiveIntensity: 1 }));
+        tt.position.y = 0.18; mesh.add(tt);
+    } else {
+        mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 8), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.8, roughness: 0.3 }));
+    }
+    g.add(mesh); g.position.set(0.4, -0.3, -0.6); g.rotation.set(0.3, 0, -0.2);
+    camera.add(g); G.player.weaponMesh = g;
+}
+
+function updateWeapHUD() {
+    var wh = document.getElementById('weapon-hud');
+    if (!G.started) { wh.style.display = 'none'; return; }
+    if (G.player.weapon) {
+        wh.style.display = 'block';
+        document.getElementById('weapon-name').textContent = G.player.weapon.icon + ' ' + G.player.weapon.name;
+        document.getElementById('weapon-uses').textContent = 'Uses: ' + G.player.weapon.uses;
+        document.getElementById('weapon-prompt').textContent = isMobile ? 'Tap ATK' : '[F] Attack';
+    } else {
+        wh.style.display = 'none';
+    }
+}
+
+/* ===================== INTERACTIONS ===================== */
+function dist2(a, b) {
+    return new THREE.Vector2(a.x - b.x, a.z - b.z).length();
+}
+
+function checkInteract() {
+    var P = G.player, pr = document.getElementById('interact-prompt');
+    var show = false, txt = '';
+
+    if (G.masterKey && !G.masterKeyGot && dist2(P.position, G.masterKey.position) < 2.5) {
+        show = true; txt = isMobile ? 'USE: 🔑 Master Key' : '[E] Pick up 🔑 Master Key';
+    }
+    if (G.carKey && !G.carKeyGot && dist2(P.position, G.carKey.position) < 2.5) {
+        show = true; txt = isMobile ? 'USE: 🔑 Car Key' : '[E] Pick up 🔑 Car Key';
+    }
+    if (G.redGem && !G.redGemGot && dist2(P.position, G.redGem.position) < 2.5) {
+        show = true; txt = isMobile ? 'USE: 💎 Red Gem' : '[E] Pick up 💎 Red Gem';
+    }
+    if (G.padlockNote && !G.padlockSolved && dist2(P.position, G.padlockNote.position) < 2.5) {
+        show = true; txt = '📝 Padlock Code: ' + G.padlockCode;
+    }
+
+    for (var i = 0; i < G.weaponPickups.length; i++) {
+        var wp = G.weaponPickups[i];
+        if (!wp.visible) continue;
+        if (dist2(P.position, wp.position) < 2.5) {
+            var wD = WEAPS[wp.userData.wt];
+            show = true; txt = isMobile ? 'USE: ' + wD.icon + ' ' + wD.name : '[E] ' + wD.icon + ' ' + wD.name;
+            break;
+        }
+    }
+
+    if (G.frontDoor && !G.frontDoor.userData.isOpen && dist2(P.position, G.frontDoor.position) < 2.5) {
+        show = true;
+        txt = G.masterKeyGot ? (isMobile ? 'USE: Unlock Front Door' : '[E] Unlock Front Door') : '🔒 Need Master Key';
+    }
+    if (G.carDoorMesh && dist2(P.position, G.carDoorMesh.position) < 2.5) {
+        show = true;
+        if (G.carKeyGot && G.padlockSolved) txt = isMobile ? 'USE: Start Car!' : '[E] Start Car & Escape!';
+        else if (!G.carKeyGot && !G.padlockSolved) txt = '🔒 Need Car Key + Padlock Code';
+        else if (!G.carKeyGot) txt = '🔒 Need Car Key';
+        else txt = '🔒 Solve Padlock first';
+    }
+    if (G.padlockMesh && G.padlockMesh.visible && !G.padlockSolved && dist2(P.position, G.padlockMesh.position) < 2.5) {
+        show = true;
+        txt = isMobile ? 'USE: Cycle digit (' + G.padlockDigits.join('') + ')' : '[E] Cycle / [0-9] Type (' + G.padlockDigits.join('') + ')';
+    }
+    if (G.angelinaMesh && dist2(P.position, G.angelinaMesh.position) < 3) {
+        show = true;
+        if (G.spiderKeyGot) txt = '🕷️ "Good luck escaping..."';
+        else if (G.angelinaQuestAccepted && G.redGemGot) txt = isMobile ? 'USE: Give Gem' : '[E] Give Red Gem to Angelina';
+        else if (G.angelinaQuestAccepted) txt = '🕷️ "Bring me the Red Gem..."';
+        else if (!G.angelinaMet) txt = isMobile ? 'USE: Talk' : '[E] Talk to Angelina 🕷️';
+        else txt = isMobile ? 'USE: Accept' : '[E] Accept Quest';
+    }
+    if (G.sewerGrate && !G.sewerGrate.userData.isOpen && dist2(P.position, G.sewerGrate.position) < 2.5) {
+        show = true;
+        txt = G.spiderKeyGot ? (isMobile ? 'USE: Open Grate' : '[E] Open Sewer & Escape') : '🔒 Need Spider Key';
+    }
+
+    pr.style.display = show ? 'block' : 'none';
+    pr.textContent = txt;
+}
+
+function interact() {
+    var P = G.player;
+
+    // Keys & gem pickups
+    if (G.masterKey && !G.masterKeyGot && dist2(P.position, G.masterKey.position) < 2.5) {
+        G.masterKeyGot = true; G.inventory.push('🔑 Master Key');
+        scene.remove(G.masterKey); G.masterKey = null; updateInvHUD(); playPickup(); return;
+    }
+    if (G.carKey && !G.carKeyGot && dist2(P.position, G.carKey.position) < 2.5) {
+        G.carKeyGot = true; G.inventory.push('🔑 Car Key');
+        scene.remove(G.carKey); G.carKey = null; updateInvHUD(); playPickup(); return;
+    }
+    if (G.redGem && !G.redGemGot && dist2(P.position, G.redGem.position) < 2.5) {
+        G.redGemGot = true; G.inventory.push('💎 Red Gem');
+        scene.remove(G.redGem); G.redGem = null; updateInvHUD(); playPickup(); return;
+    }
+
+    // Weapons
+    for (var i = 0; i < G.weaponPickups.length; i++) {
+        var wp = G.weaponPickups[i];
+        if (!wp.visible) continue;
+        if (dist2(P.position, wp.position) < 2.5) {
+            var wt = wp.userData.wt, wD = WEAPS[wt];
+            var oi = G.inventory.findIndex(function(it) { return !it.startsWith('🔑') && !it.startsWith('💎') && !it.startsWith('🕷') && !it.startsWith('✅'); });
+            if (oi > -1) G.inventory.splice(oi, 1);
+            G.inventory.push(wD.icon + ' ' + wD.name);
+            equipWeap(wt); wp.visible = false; updateInvHUD(); playWepPickup(); return;
+        }
+    }
+
+    // Front Door
+    if (G.frontDoor && !G.frontDoor.userData.isOpen && dist2(P.position, G.frontDoor.position) < 2.5 && G.masterKeyGot) {
+        G.frontDoor.userData.isOpen = true;
+        var idx = G.frontDoor.userData.ci;
+        if (idx !== undefined) G.collBoxes[idx] = new THREE.Box3();
+        G.frontDoor.userData.lockI.material.color.setHex(0x00ff00);
+        G.frontDoor.userData.lockI.material.emissive.setHex(0x00ff00);
+        playUnlock();
+        var door = G.frontDoor;
+        var oa = function() {
+            if (door.rotation.y < Math.PI / 2) {
+                door.rotation.y += 0.04; door.position.x = Math.sin(door.rotation.y);
+                requestAnimationFrame(oa);
+            }
+        }; oa();
+        setTimeout(function() {
+            G.winZone = { box: new THREE.Box3(new THREE.Vector3(-2, 0, 7.5), new THREE.Vector3(2, 4, 10)), method: 'Front Door 🚪' };
+        }, 400);
+        return;
+    }
+
+    // Padlock
+    if (G.padlockMesh && G.padlockMesh.visible && !G.padlockSolved && dist2(P.position, G.padlockMesh.position) < 2.5) {
+        var cIdx = G.padlockDigits.indexOf(0);
+        if (cIdx === -1) cIdx = 0;
+        G.padlockDigits[cIdx] = (G.padlockDigits[cIdx] % 9) + 1;
+        playPadlock();
+        if (G.padlockDigits.join('') === G.padlockCode) {
+            G.padlockSolved = true; playUnlock();
+            G.padlockMesh.visible = false;
+            G.inventory.push('✅ Padlock Solved'); updateInvHUD();
+        }
+        return;
+    }
+
+    // Angelina
+    if (G.angelinaMesh && dist2(P.position, G.angelinaMesh.position) < 3) {
+        if (!G.angelinaMet) {
+            G.angelinaMet = true; playSpider();
+            showAngelinaDialog('Sssss... You dare enter my domain? Bring me the Red Gem from upstairs and I will give you the Spider Key to the sewers...', true);
+            return;
+        }
+        if (G.angelinaQuestAccepted && G.redGemGot && !G.spiderKeyGot) {
+            G.spiderKeyGot = true; G.redGemGot = false;
+            var ri = G.inventory.indexOf('💎 Red Gem');
+            if (ri > -1) G.inventory.splice(ri, 1);
+            G.inventory.push('🕷️ Spider Key'); updateInvHUD();
+            playPickup(); playSpider();
+            showAngelinaDialog('Yesss... beautiful! Here is your Spider Key. The sewer grate awaits...', false);
+            G.angelinaQuestDone = true; return;
+        }
+        if (!G.angelinaQuestAccepted) { G.angelinaQuestAccepted = true; playSpider(); return; }
+        return;
+    }
+
+    // Car
+    if (G.carDoorMesh && dist2(P.position, G.carDoorMesh.position) < 2.5 && G.carKeyGot && G.padlockSolved) {
+        playCarStart();
+        G.winZone = { box: new THREE.Box3(new THREE.Vector3(15, 0, 0), new THREE.Vector3(21, 4, 4)), method: 'Car Escape 🚗' };
+        return;
+    }
+
+    // Sewer
+    if (G.sewerGrate && !G.sewerGrate.userData.isOpen && dist2(P.position, G.sewerGrate.position) < 2.5 && G.spiderKeyGot) {
+        G.sewerGrate.userData.isOpen = true;
+        var si = G.sewerGrate.userData.ci;
+        if (si !== undefined) G.collBoxes[si] = new THREE.Box3();
+        playUnlock();
+        var gr = G.sewerGrate;
+        var sa = function() {
+            if (gr.position.y > -1) { gr.position.y -= 0.02; gr.rotation.x += 0.01; requestAnimationFrame(sa); }
+        }; sa();
+        setTimeout(function() {
+            G.winZone = { box: new THREE.Box3(new THREE.Vector3(-0.8, -0.5, -18), new THREE.Vector3(0.8, 1, -16)), method: 'Sewer Escape 🕷️' };
+        }, 500);
+        return;
+    }
+}
+
+function showAngelinaDialog(text, showAccept) {
+    document.getElementById('angelina-dialog').style.display = 'block';
+    document.getElementById('angelina-text').textContent = text;
+    var btn = document.getElementById('angelina-btn');
+    btn.textContent = showAccept ? 'Accept Quest' : 'Close';
+}
+
+document.getElementById('angelina-btn').addEventListener('click', function() {
+    document.getElementById('angelina-dialog').style.display = 'none';
+    if (!G.angelinaQuestAccepted) G.angelinaQuestAccepted = true;
+});
+
+// Padlock number keys
+document.addEventListener('keydown', function(e) {
+    if (G.padlockSolved || !G.padlockMesh || !G.padlockMesh.visible) return;
+    if (dist2(G.player.position, G.padlockMesh.position) > 2.5) return;
+    var num = parseInt(e.key);
+    if (isNaN(num) || num < 0 || num > 9) return;
+    var idx = G.padlockDigits.indexOf(0);
+    if (idx === -1) { G.padlockDigits = [num, 0, 0]; }
+    else { G.padlockDigits[idx] = num; }
+    playPadlock();
+    if (G.padlockDigits.every(function(d) { return d > 0; })) {
+        if (G.padlockDigits.join('') === G.padlockCode) {
+            G.padlockSolved = true; playUnlock();
+            G.padlockMesh.visible = false;
+            G.inventory.push('✅ Padlock Solved'); updateInvHUD();
+        } else {
+            G.padlockDigits = [0, 0, 0];
+        }
+    }
+});
+
+function updateInvHUD() {
+    var el = document.getElementById('inventory-hud');
+    el.innerHTML = '';
+    G.inventory.forEach(function(item) {
+        var d = document.createElement('div'); d.className = 'item'; d.textContent = item; el.appendChild(d);
+    });
+}
+
+function updateEscapeTracker() {
+    var el = document.getElementById('escape-tracker');
+    if (!G.started) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    var escapes = [
+        { name: '🚪 Door', ready: G.masterKeyGot, done: G.frontDoor && G.frontDoor.userData.isOpen, needs: 'Master Key' },
+        { name: '🚗 Car', ready: G.carKeyGot && G.padlockSolved, done: false, needs: 'Key ' + (G.carKeyGot ? '✓' : '✗') + ' Code ' + (G.padlockSolved ? '✓' : '✗') },
+        { name: '🕷️ Sewer', ready: G.spiderKeyGot, done: G.sewerGrate && G.sewerGrate.userData.isOpen, needs: G.angelinaQuestAccepted ? (G.redGemGot ? 'Give Gem' : 'Find Gem') : 'Talk Angelina' }
+    ];
+    el.innerHTML = escapes.map(function(e) {
+        var cls = e.done ? 'escaped' : (e.ready ? 'available' : 'locked');
+        return '<div class="escape-item ' + cls + '">' + e.name + ' ' + (e.done ? '✓' : (e.ready ? 'READY' : e.needs)) + '</div>';
+    }).join('');
+}
+
+/* ===================== VISUAL FX ===================== */
+function showNoise() { var e = document.getElementById('noise-indicator'); e.style.display = 'block'; setTimeout(function() { e.style.display = 'none'; }, 600); }
+function showFlash() { var e = document.getElementById('red-flash'); e.style.display = 'block'; e.style.background = 'rgba(255,0,0,.3)'; setTimeout(function() { e.style.background = 'rgba(255,0,0,0)'; }, 200); setTimeout(function() { e.style.display = 'none'; }, 500); }
+function showChaseW() { var e = document.getElementById('chase-warning'); e.style.display = 'block'; setTimeout(function() { e.style.display = 'none'; }, 2000); }
+function showStun() { var e = document.getElementById('stun-indicator'); e.style.display = 'block'; setTimeout(function() { e.style.display = 'none'; }, 1500); }
+function showKilled() { var e = document.getElementById('killed-indicator'); e.style.display = 'block'; setTimeout(function() { e.style.display = 'none'; }, 3000); }
+
+function animatePickups(t) {
+    [G.masterKey, G.carKey, G.redGem].forEach(function(k) {
+        if (k) {
+            k.position.y = k.userData.bobBase + Math.sin(t * 3 + k.userData.bobPhase) * 0.1;
+            k.rotation.y = t * 1.5;
+        }
+    });
+    G.weaponPickups.forEach(function(w) {
+        if (!w.visible) return;
+        w.position.y = w.userData.bobBase + Math.sin(t * 2.5 + w.userData.bobPhase) * 0.08;
+        w.rotation.y = t * 1.2;
+    });
+    if (G.angelinaMesh) {
+        G.angelinaMesh.position.y = Math.sin(t * 1.5) * 0.05;
+        G.angelinaMesh.rotation.y = Math.sin(t * 0.5) * 0.3;
+    }
+}
+
+/* ===================== GAME FLOW ===================== */
+var allHUDids = ['crosshair', 'hud', 'inventory-hud', 'interact-prompt', 'ai-state', 'vignette',
+    'hiding-indicator', 'crouch-indicator', 'mode-display', 'chase-warning', 'red-flash',
+    'weapon-hud', 'granny-health-container', 'stun-indicator', 'killed-indicator',
+    'escape-tracker', 'spider-warning', 'angelina-dialog'];
+
+function hideAll() {
+    allHUDids.forEach(function(id) { var e = document.getElementById(id); if (e) e.style.display = 'none'; });
+    if (isMobile) {
+        document.getElementById('mobile-controls').style.display = 'none';
+        ['btn-sprint', 'btn-crouch', 'btn-interact', 'btn-attack'].forEach(function(id) { document.getElementById(id).style.display = 'none'; });
+    }
+}
+
+function triggerCaught() {
+    G.caught = true; playCaught(); hideAll();
+    document.getElementById('caught-screen').style.display = 'flex';
+    try { document.exitPointerLock(); } catch (e) {}
+}
+
+function triggerWin(method) {
+    G.won = true; G.escapeMethod = method || 'Escaped';
+    playWin(); hideAll();
+    document.getElementById('win-screen').style.display = 'flex';
+    document.getElementById('win-escape-method').textContent = 'Escaped via: ' + G.escapeMethod;
+    try { document.exitPointerLock(); } catch (e) {}
+}
+
+function showHUD() {
+    ['crosshair', 'hud', 'inventory-hud', 'vignette', 'mode-display', 'escape-tracker'].forEach(function(id) {
+        document.getElementById(id).style.display = 'block';
+    });
+    if (G.diff.granny) document.getElementById('ai-state').style.display = 'block';
+    if (isMobile) {
+        document.getElementById('mobile-controls').style.display = 'block';
+        ['btn-sprint', 'btn-crouch', 'btn-interact', 'btn-attack'].forEach(function(id) {
+            document.getElementById(id).style.display = 'flex';
+        });
+    }
+}
+
+function startGame(mode) {
+    G.mode = mode;
+    G.diff = DIFF[mode];
+
+    try { initA(); } catch (e) {}
+
+    G.ai.hp = G.diff.gHP;
+    G.ai.maxHP = G.diff.gHP;
+
+    document.getElementById('start-screen').style.display = 'none';
+    showHUD();
+
+    var me = document.getElementById('mode-display');
+    me.style.color = G.diff.color;
+    me.style.background = G.diff.bg;
+    me.style.border = '1px solid ' + G.diff.color + '40';
+    me.textContent = 'Mode: ' + G.diff.label;
+
+    if (G.diff.granny) {
+        G.ai.mesh.visible = true;
+    } else {
+        G.ai.mesh.visible = false;
+        document.getElementById('ai-state').style.display = 'none';
+    }
+
+    G.started = true;
+    G.player.position.set(0, CFG.PH, 4);
+    G.ai.pos.set(-10, 0, -10);
+    if (G.ai.mesh) G.ai.mesh.position.copy(G.ai.pos);
+
+    if (!isMobile) renderer.domElement.requestPointerLock();
+}
+
+function resetGame() {
+    G.caught = false; G.won = false;
+    G.inventory = [];
+    G.masterKeyGot = false; G.carKeyGot = false;
+    G.padlockSolved = false; G.padlockDigits = [0, 0, 0];
+    G.spiderKeyGot = false; G.redGemGot = false;
+    G.angelinaMet = false; G.angelinaQuestDone = false; G.angelinaQuestAccepted = false;
+    G.noiseT = 0; G.winZone = null; G.escapeMethod = '';
+
+    G.player.position.set(0, CFG.PH, 4);
+    G.player.velocity.set(0, 0, 0);
+    G.player.sprint = false; G.player.crouch = false;
+    G.player.stamina = CFG.SM; G.player.moving = false;
+    G.player.hidden = false; G.player.curH = CFG.PH; G.player.atkCD = 0;
+    if (G.player.weaponMesh) { camera.remove(G.player.weaponMesh); G.player.weaponMesh = null; }
+    G.player.weapon = null;
+
+    euler.set(0, 0, 0); camera.quaternion.setFromEuler(euler);
+
+    var d = G.diff;
+    G.ai.state = 'PATROL'; G.ai.pIdx = 0;
+    G.ai.chaseStart = false; G.ai.chaseWT = 0;
+    G.ai.iTimer = 0; G.ai.dir.set(0, 0, 1);
+    G.ai.stunned = false; G.ai.stunT = 0; G.ai.dead = false;
+    G.ai.hp = d.gHP; G.ai.maxHP = d.gHP;
+
+    if (d.granny) {
+        G.ai.pos.set(-10, 0, -10);
+        G.ai.mesh.position.copy(G.ai.pos);
+        G.ai.mesh.visible = true;
+        G.ai.mesh.children.forEach(function(c) {
+            if (c.material && c.material.emissive) c.material.emissive.setHex(0);
+        });
+    } else {
+        G.ai.mesh.visible = false;
+    }
+    G.ai.target.copy(PATROL[0]);
+
+    spawnEscapeItems();
+
+    // Reset front door
+    if (G.frontDoor) {
+        G.frontDoor.rotation.y = 0;
+        G.frontDoor.position.set(0, (CFG.WH - 0.6) / 2, 7);
+        G.frontDoor.userData.isOpen = false;
+        G.frontDoor.userData.lockI.material.color.setHex(0xff0000);
+        G.frontDoor.userData.lockI.material.emissive.setHex(0xff0000);
+        var fdi = G.frontDoor.userData.ci;
+        if (fdi !== undefined) G.collBoxes[fdi] = new THREE.Box3().setFromObject(G.frontDoor);
+    }
+
+    // Reset sewer grate
+    if (G.sewerGrate) {
+        G.sewerGrate.position.set(0, 0.05, -17);
+        G.sewerGrate.rotation.x = 0;
+        G.sewerGrate.userData.isOpen = false;
+        var sgi = G.sewerGrate.userData.ci;
+        if (sgi !== undefined) G.collBoxes[sgi] = new THREE.Box3(new THREE.Vector3(-0.8, 0, -17.8), new THREE.Vector3(0.8, 0.2, -16.2));
+    }
+
+    if (G.padlockMesh) G.padlockMesh.visible = true;
+
+    // Reset physics
+    G.physObjs.forEach(function(o) {
+        o.position.copy(o.userData.origPos);
+        o.rotation.set(0, 0, 0);
+        o.userData.knocked = false;
+        o.userData.vel.set(0, 0, 0);
+    });
+
+    // Reset weapons
+    G.weaponPickups.forEach(function(w) { w.visible = true; });
+
+    document.getElementById('caught-screen').style.display = 'none';
+    document.getElementById('win-screen').style.display = 'none';
+    document.getElementById('angelina-dialog').style.display = 'none';
+    showHUD(); updateInvHUD();
+    if (!isMobile) renderer.domElement.requestPointerLock();
+}
+
+/* ===================== INPUT — DESKTOP ===================== */
+document.addEventListener('pointerlockchange', function() {
+    G.isLocked = (document.pointerLockElement === renderer.domElement);
+});
+
+document.addEventListener('mousemove', function(e) {
+    if (!G.isLocked || !G.started || G.caught || G.won) return;
+    euler.y -= e.movementX * CFG.MS;
+    euler.x -= e.movementY * CFG.MS;
+    euler.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, euler.x));
+    camera.quaternion.setFromEuler(euler);
+});
+
+renderer.domElement.addEventListener('click', function() {
+    if (G.started && !G.caught && !G.won && !G.isLocked && !isMobile) {
+        renderer.domElement.requestPointerLock();
+    }
+});
+
+document.addEventListener('keydown', function(e) {
+    G.keys[e.code] = true;
+    if (e.code === 'KeyC') G.player.crouch = !G.player.crouch;
+    if (e.code === 'KeyE') interact();
+    if (e.code === 'KeyF') attack();
+    if (e.code === 'KeyR' && (G.caught || G.won)) resetGame();
+});
+
+document.addEventListener('keyup', function(e) { G.keys[e.code] = false; });
+
+// Mode buttons
+document.querySelectorAll('.mode-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() { startGame(btn.dataset.mode); });
+});
+
+document.getElementById('retry-caught').addEventListener('click', resetGame);
+document.getElementById('retry-win').addEventListener('click', resetGame);
+
+window.addEventListener('resize', function() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ===================== INPUT — MOBILE ===================== */
+function setupJoy(zoneId, thumbId, cb) {
+    var zone = document.getElementById(zoneId);
+    var thumb = document.getElementById(thumbId);
+    var active = false, touchID = null;
+    var base = { x: 0, y: 0 }, maxD = 40;
+
+    zone.addEventListener('touchstart', function(e) {
+        e.preventDefault();
+        var t = e.changedTouches[0];
+        touchID = t.identifier; active = true;
+        var r = zone.getBoundingClientRect();
+        base.x = r.left + r.width / 2;
+        base.y = r.top + r.height / 2;
+    }, { passive: false });
+
+    document.addEventListener('touchmove', function(e) {
+        if (!active) return;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+            var t = e.changedTouches[i];
+            if (t.identifier === touchID) {
+                e.preventDefault();
+                var dx = t.clientX - base.x, dy = t.clientY - base.y;
+                var dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist > maxD) { dx = dx / dist * maxD; dy = dy / dist * maxD; }
+                thumb.style.transform = 'translate(' + (-50 + dx / 0.7) + '%,' + (-50 + dy / 0.7) + '%)';
+                cb(dx / maxD, dy / maxD);
+                break;
+            }
+        }
+    }, { passive: false });
+
+    var endHandler = function(e) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchID) {
+                active = false; touchID = null;
+                thumb.style.transform = 'translate(-50%,-50%)';
+                cb(0, 0); break;
+            }
+        }
+    };
+    document.addEventListener('touchend', endHandler);
+    document.addEventListener('touchcancel', endHandler);
+}
+
+function setupMobile() {
+    if (!isMobile) return;
+    setupJoy('joystick-move', 'move-thumb', function(x, y) { G.mobileMove.x = x; G.mobileMove.y = y; });
+    setupJoy('joystick-look', 'look-thumb', function(x, y) { G.mobileLook.x = x; G.mobileLook.y = y; });
+
+    document.getElementById('btn-sprint').addEventListener('touchstart', function(e) { e.preventDefault(); G.mobileSprint = true; }, { passive: false });
+    document.getElementById('btn-sprint').addEventListener('touchend', function(e) { e.preventDefault(); G.mobileSprint = false; }, { passive: false });
+    document.getElementById('btn-crouch').addEventListener('touchstart', function(e) { e.preventDefault(); G.player.crouch = !G.player.crouch; }, { passive: false });
+    document.getElementById('btn-interact').addEventListener('touchstart', function(e) { e.preventDefault(); interact(); }, { passive: false });
+    document.getElementById('btn-attack').addEventListener('touchstart', function(e) { e.preventDefault(); attack(); }, { passive: false });
+}
+
+/* ===================== MAIN LOOP ===================== */
+var clock = new THREE.Clock();
+
+function animate() {
+    requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    var t = clock.getElapsedTime();
+
+    if (!G.started || G.caught || G.won) {
+        renderer.render(scene, camera);
+        return;
+    }
+
+    updatePlayer(dt);
+    updateAI(dt);
+    updatePhys(dt);
+    animatePickups(t);
+
+    // Win zone check
+    if (G.winZone) {
+        var pb = new THREE.Box3().setFromCenterAndSize(
+            new THREE.Vector3(G.player.position.x, G.player.curH * 0.5, G.player.position.z),
+            new THREE.Vector3(0.5, 2, 0.5)
+        );
+        var wzBox = G.winZone.box || G.winZone;
+        var wzMethod = G.winZone.method || 'Escaped';
+        if (pb.intersectsBox(wzBox)) triggerWin(wzMethod);
+    }
+
+    renderer.render(scene, camera);
+}
+
+/* ===================== INIT ===================== */
+function init() {
+    setupLight();
+    buildHouse();
+    createAngelina();
+    spawnEscapeItems();
+    spawnPhys();
+    createSafeZones();
+    createGranny();
+    spawnWeapons();
+
+    G.ai.mesh.visible = false;
+    G.player.position.set(0, CFG.PH, 4);
+    camera.position.copy(G.player.position);
+
+    setupMobile();
+
+    if (isMobile) {
+        var ci = document.querySelector('.controls-info');
+        if (ci) ci.innerHTML = '<b>Mobile:</b> Dual Sticks | RUN DWN USE ATK buttons';
+    }
+
+    console.log('%c🏚️ GRANNY — Final Edition', 'font-size:16px;color:#cc0000;');
+    console.log('3 Escape Routes | 5 Modes | 19 Hiding Spots | 5 Weapons');
+    animate();
+}
+
+init();
+
+</script>
+</body>
+</html>
